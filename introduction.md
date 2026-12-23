@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: Learn about Laravel DataTables and its integration with Laravel and jQuery DataTables
+description: Learn how Laravel DataTables provides server-side processing for DataTables.
 ---
 
 # Introduction
@@ -15,7 +15,7 @@ Laravel DataTables is a powerful package that bridges server-side processing cap
 | Component | Description |
 |-----------|-------------|
 | [Laravel](https://laravel.com) | The PHP Framework For Web Artisans |
-| [DataTables](https://datatables.net) | jQuery plugin for interactive HTML tables |
+| [DataTables](https://datatables.net) | JavaScript library for interactive HTML tables |
 | **Laravel DataTables** | Server-side processing bridge for Laravel |
 
 ---
@@ -39,7 +39,7 @@ Laravel is a web application framework with expressive, elegant syntax. It attem
 <a name="datatables"></a>
 ## What is DataTables?
 
-DataTables is a plug-in for the [jQuery](https://jquery.com/) JavaScript library. It is a highly flexible tool, based upon the foundations of progressive enhancement, that adds advanced interaction controls to any HTML table.
+DataTables adds paging, search and sorting to HTML tables. DataTables 3 can run on its own. To use jQuery plugins or HTML Builder's default script, follow the [Quick Starter](/docs/{{package}}/{{version}}/quick-starter#step-2).
 
 ### Key Features
 
@@ -85,6 +85,7 @@ Laravel DataTables is a package that handles the [server-side](https://www.datat
 
 ---
 
+<a name="package-comparison"></a>
 ## Package Comparison
 
 | Package | Purpose | When to Use |

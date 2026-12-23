@@ -1,99 +1,89 @@
 ---
 title: Search Eloquent Relationships
-description: Enable search and sort on eager loaded relationships in DataTables
+description: Map DataTables columns to eager-loaded relationships and keep parent rows distinct when filtering and ordering.
 ---
 
 # Search Eloquent Relationships
 
-DataTables supports searching and sorting on eager loaded Eloquent relationships using dot notation.
-
----
+Use `data` for the value the browser displays and `name` for the relationship and database column the server should search or order.
 
 <a name="setup-and-searching"></a>
 ## Setup and Searching
 
-### Backend: Eager Load Relationships
-
-Use Laravel's `with()` to eager load relationships:
+Suppose each user has many posts. Load the posts and select the user columns explicitly.
 
 ```php
+use App\Models\User;
+use Illuminate\Support\Facades\Route;
+use Yajra\DataTables\Facades\DataTables;
+
 Route::get('user-data', function () {
-    return DataTables::eloquent(User::with('posts'))
-        ->addColumn('posts', fn (User $user) =>
-            $user->posts
-                ->map(fn(Post $post) => Str::limit($post->title, 30, '...'))
-                ->implode('<br>')
-        )
+    $users = User::with('posts')->select('users.*');
+
+    return DataTables::eloquent($users)
+        ->addColumn('titles', fn (User $user) => $user->posts->pluck('title')->implode(', '))
         ->toJson();
 });
 ```
 
-### Frontend: Use Dot Notation for Searching
-
-Use `relation.column` syntax in the `name` attribute:
+The browser displays `titles`, while `posts.title` tells the server which related column to use.
 
 ```javascript
-$('#users-table').DataTable({
-    processing: true,
+new DataTable('#users-table', {
     serverSide: true,
     ajax: '/user-data',
     columns: [
-        { data: 'id', name: 'id' },
-        { data: 'name', name: 'name' },
-        { data: 'email', name: 'email' },
-        { data: 'posts', name: 'posts.title' },
-        { data: 'created_at', name: 'created_at' }
+        { data: 'id', name: 'users.id' },
+        { data: 'name', name: 'users.name' },
+        { data: 'titles', name: 'posts.title' }
     ]
 });
 ```
 
-> [!NOTE]
-> - `data: 'posts'` - display key shown in the table
-> - `name: 'posts.title'` - relationship.column for searching/sorting
+<a name="to-many"></a>
+## Filtering and Ordering Multiple Related Rows
 
----
+In core 13.3.4, filtering a to-many column such as `posts.title` can match several posts while returning the user only once. For a query like the one above, ordering uses one non-NULL title per user. Ascending order uses the first title alphabetically and descending order uses the last.
 
+For example, Ada has posts titled *Apple* and *Zebra*. Ben has one titled *Mango*. Ada comes first in either direction. If a **column search** matches only *Mango* and *Zebra*, ascending order puts Ben first because *Apple* no longer participates in the sort.
+
+The ranked query respects eager-load constraints and uses the parent key to break ties across pages. It requires window functions. MySQL 5.7 and some query shapes, including grouped queries and unions, use a join fallback. If you need a specific aggregate or ordering rule, define an [orderColumn()](/docs/{{package}}/{{version}}/order-column) callback.
+
+<a name="table-aliases"></a>
 ## Table Aliases
 
-> [!WARNING]
-> Include `select('table.*')` in your query to prevent id column conflicts from related models.
+Keep `select('users.*')` when a search or sort can add a join. Otherwise, an `id` from the related table can overwrite the user's `id` in the response. If you only need a few fields, select them with qualified names such as `users.id` and `users.name`.
 
-```php
-Route::get('user-data', function () {
-    // Use table alias to prevent id conflicts
-    $model = Post::with('user')->select('posts.*');
-
-    return DataTables::eloquent($model)->toJson();
-});
-```
-
----
-
+<a name="nested-relationships"></a>
 ## Nested Relationships
 
-Search through deeply nested relationships:
+Declare the full path on the root query. For a post's author and their roles, use `Post::with('user.roles')->select('posts.*')` and set the column name to `user.roles.name`. Core also recognizes snake_case names for camelCase relationships, such as `author_profile.name` for `with('authorProfile')`.
+
+Loading `roles` only inside the `user` eager-load callback can populate the display data while leaving the full path unavailable to automatic search. If results must be limited to a particular subset, apply the same condition explicitly in a [custom filter](/docs/{{package}}/{{version}}/filter-column). In particular, a nested eager-load constraint alone may not restrict global search.
 
 ```php
-Route::get('user-data', function () {
-    $model = User::with(['posts.comments', 'roles']);
+use App\Models\Post;
+use Illuminate\Database\Eloquent\Builder;
+use Yajra\DataTables\Facades\DataTables;
 
-    return DataTables::eloquent($model)->toJson();
-});
+$posts = Post::with([
+    'user.roles' => fn ($roles) => $roles->where('active', true),
+])->select('posts.*');
+
+return DataTables::eloquent($posts)
+    ->filterColumn('user.roles.name', function (Builder $posts, string $keyword) {
+        $posts->whereHas('user.roles', fn (Builder $roles) => $roles
+            ->where('active', true)
+            ->where('name', 'like', "%{$keyword}%"));
+    })
+    ->toJson();
 ```
 
-In JavaScript, reference nested columns with dot notation:
+The filter key must match the client column's `name`. For a polymorphic relationship, use `whereHasMorph()` if the condition depends on a specific model type.
 
-```javascript
-{ data: 'comments', name: 'posts.comments.content' }
-```
-
-> [!WARNING]
-> Nested relationship **sorting** may have limitations. Searching is fully supported.
-
----
-
+<a name="see-also"></a>
 ## See Also
 
-- [Eloquent Engine](/docs/{{package}}/{{version}}/engine-eloquent) - Basic Eloquent usage
-- [Filter Column](/docs/{{package}}/{{version}}/filter-column) - Custom column filtering
-- [Add Column](/docs/{{package}}/{{version}}/add-column) - Adding custom columns
+- [Eloquent Engine](/docs/{{package}}/{{version}}/engine-eloquent)
+- [Enable Eager Join Aliases](/docs/{{package}}/{{version}}/enable-eager-join-aliases)
+- [Manual Search](/docs/{{package}}/{{version}}/manual-search)

@@ -1,118 +1,67 @@
 ---
 title: Buttons Plugin Installation
-description: Install and configure the Buttons plugin for DataTables export functionality
+description: Install Laravel DataTables Buttons, choose a file writer and add server-side export controls.
 ---
-
 
 # Buttons Plugin Installation
 
-A Laravel DataTables plugin for handling server-side exporting of tables as CSV, Excel, PDF, and more.
-
----
+The PHP Buttons package provides DataTable services and server-side actions. The JavaScript Buttons extension displays the controls in the browser.
 
 <a name="installation"></a>
 ## Installation
 
-Run the following command in your project to get the latest version of the plugin:
+If you installed the all-in-one package, Buttons is already included. Otherwise, install the plugin with Composer.
 
 ```bash
-composer require yajra/laravel-datatables-buttons:"^13.0"
+composer require yajra/laravel-datatables-buttons:"^13" --with-all-dependencies
 ```
 
----
+Buttons 13.3 adds DataTables 3 support. Use 13.3.1 or later for exports that include every filtered record with the [page size limit](/docs/{{package}}/{{version}}/general-settings#max-length) enabled.
 
 <a name="configuration"></a>
 <a name="config"></a>
 ## Configuration
 
-> [!NOTE]
-> This step is optional. The package works with default configuration out of the box.
+Run `php artisan vendor:publish --tag=datatables-buttons` to copy the config, views and server-side button script. Review local customizations before replacing published assets.
 
-Publish the configuration file to customize button behavior:
+The [Vite adapter](/docs/{{package}}/{{version}}/quick-starter#step-2) already registers the server-side buttons. If you manage browser assets yourself, load the published `vendor/datatables/buttons.server-side.js` after DataTables and its Buttons extension. Use one registration method per page.
 
-```bash
-php artisan vendor:publish --tag=datatables-buttons
-```
+<a name="available-export-types"></a>
+## Available Export Types
 
-This creates `config/datatables-buttons.php` with default settings:
+| Action | Server requirements |
+| --- | --- |
+| `excel` or `csv` | [Laravel Excel](/docs/{{package}}/{{version}}/buttons-laravel-excel) by default or [OpenSpout](/docs/{{package}}/{{version}}/buttons-fast-excel) with `$fastExcel = true` |
+| `pdf` | Snappy by default or Laravel Excel with a PDF writer when `pdf_generator` is `excel` |
+| `print` | The included print view |
+
+<a name="quick-start"></a>
+## Quick Start
+
+In the [UsersDataTable example](/docs/{{package}}/{{version}}/quick-starter#step-3), add buttons to the existing layout. Include only actions whose writers you have configured.
 
 ```php
-<?php
+use Yajra\DataTables\Html\Button;
 
-return [
-    /*
-     * DataTable namespace configuration.
-     */
-    'namespace' => [
-        'base'  => 'DataTables',
-        'model' => '',
-    ],
-
-    /*
-     * PDF generator to use: 'excel' or 'snappy'.
-     */
-    'pdf_generator' => 'excel',
-
-    /*
-     * Snappy PDF options (when using snappy generator).
-     */
-    'snappy' => [
-        'options' => [
-            'no-outline'    => true,
-            'margin-left'   => '0',
-            'margin-right'  => '0',
-            'margin-top'    => '10mm',
-            'margin-bottom' => '10mm',
-        ],
-        'orientation' => 'landscape',
-    ],
+$buttons = [
+    Button::make('excel'),
+    Button::make('csv'),
+    Button::make('print'),
+    Button::make('reset'),
+    Button::make('reload'),
 ];
 ```
 
----
+Pass `$buttons` to `->buttons($buttons)` in `html()` and include `buttons` in the [layout](/docs/{{package}}/{{version}}/html-builder-layout).
 
-## Available Export Types
+<a name="container"></a>
+## Resolving a Separate HTML Builder
 
-| Type | Description | Required Package |
-|------|-------------|------------------|
-| `excel` | Excel export (.xlsx) | maatwebsite/excel |
-| `csv` | CSV export (.csv) | Built-in |
-| `pdf` | PDF export (.pdf) | dompdf, mpdf, or snappy |
-| `print` | Print view | Built-in |
+If you use a subclass of `Yajra\DataTables\Html\DataTableHtml`, Buttons 13.2.1 resolves `YourTableHtml::make()` through Laravel's container. You can inject a service in the constructor or pass positional arguments to `make()`. The method returns the configured HTML builder.
 
----
-
-## Quick Start
-
-Add export buttons to your DataTable:
-
-```php
-use Yajra\DataTables\Html\Builder as HtmlBuilder;
-use Yajra\DataTables\Html\Button;
-
-public function html(): HtmlBuilder
-{
-    return $this->builder()
-                ->setTableId('users-table')
-                ->columns($this->getColumns())
-                ->minifiedAjax()
-                ->orderBy(1)
-                ->buttons([
-                    Button::make('excel'),
-                    Button::make('csv'),
-                    Button::make('pdf'),
-                    Button::make('print'),
-                    Button::make('reset'),
-                    Button::make('reload'),
-                ]);
-}
-```
-
----
-
+<a name="see-also"></a>
 ## See Also
 
-- [Buttons Configuration](/docs/{{package}}/{{version}}/buttons-config) - Detailed configuration options
-- [Buttons Export](/docs/{{package}}/{{version}}/buttons-export) - Export button options
-- [Buttons Custom](/docs/{{package}}/{{version}}/buttons-custom) - Custom button actions
-- [HTML Builder](/docs/{{package}}/{{version}}/html-builder) - Table configuration
+- [Buttons Configuration](/docs/{{package}}/{{version}}/buttons-config)
+- [Buttons Export](/docs/{{package}}/{{version}}/buttons-export)
+- [Custom Actions](/docs/{{package}}/{{version}}/buttons-custom)

@@ -1,14 +1,14 @@
 ---
-title: Buttons Export
+title: DataTable Buttons - Export
 description: Export buttons configuration and options
 ---
 
 
 # DataTable Buttons - Export
 
-This guide covers the export buttons available in the main DataTables package. For queue-based exports with Livewire, see the [Export Usage](exports-usage) guide.
+Server-side exports in Buttons 13.3.1 include all rows that match the table filters, even when [max_length](/docs/{{package}}/{{version}}/general-settings#max-length) caps the current page. For example, a table that displays 25 of 250 matches exports all 250. Selecting a row in the browser does not narrow the export.
 
-> **Note**: These buttons use client-side or server-side export functionality with yajra/DataTables Buttons plugin. For large datasets, consider using the [Queue Export Package](exports-installation) instead.
+For large files, use a [queued export](/docs/{{package}}/{{version}}/exports-usage#queued-export) with a DataTables button or the optional Livewire component.
 
 <a name="export-button-group"></a>
 ## Export Button Group
@@ -113,7 +113,7 @@ public function html()
 <a name="post-method-export"></a>
 ## POST Method Export
 
-For large datasets or when using Internet Explorer, use POST method exports to avoid URL length limitations:
+Use POST exports if the table's filter parameters would make the URL too long. The following buttons come from the PHP package's published `buttons.server-side.js` script. The Vite 1.x adapter alone registers the standard GET export buttons. Use the [published script](/docs/{{package}}/{{version}}/buttons-installation#config) for these POST actions and include a `csrf-token` meta tag in the page.
 
 ```php
 public function html()
@@ -137,7 +137,7 @@ public function html()
 <a name="required-route-setup"></a>
 ### Required Route Setup
 
-Add a POST route for the export endpoint in your routes file:
+The script appends `/export` to the table's Ajax URL. If the table loads from `/sample`, direct `POST /sample/export` to the same DataTable service.
 
 ```php
 use App\Http\Controllers\DataTableController;
@@ -419,7 +419,7 @@ Available PDF writers: `Dompdf`, `Mpdf`, `Tcpdf`, `Snappy`
 |---------|---------------|--------------|
 | Dataset size | Small to medium | Large |
 | Processing | Synchronous | Asynchronous |
-| Timeout risk | High for large data | None |
+| Timeout limit | HTTP request timeout | Queue worker timeout |
 | User experience | Immediate download | Background job + polling |
 | Server load | High during export | Distributed over time |
 | Setup complexity | Simple | Requires queue setup |

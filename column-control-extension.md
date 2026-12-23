@@ -1,289 +1,96 @@
 ---
 title: ColumnControl Extension
-description: Configure the DataTables ColumnControl extension for advanced column filtering
+description: Configure header and footer search controls with Laravel DataTables HTML Builder.
 ---
 
 # ColumnControl Extension
 
-The ColumnControl extension provides a powerful column-based filtering interface for DataTables. It allows users to filter data using various control types with logic operators.
-
----
+Use HTML Builder to configure [DataTables ColumnControl](https://datatables.net/extensions/columncontrol/). The extension renders filters in table headers or footers. Laravel processes their [search parameters](/docs/{{package}}/{{version}}/column-control-search) on the server.
 
 <a name="installation"></a>
 ## Installation
 
-The ColumnControl extension is included with the HTML Builder. Ensure you have the required DataTables assets:
-
-```html
-<!-- CSS -->
-<link rel="stylesheet" href="https://cdn.datatables.net/columncontrol/1.0.0/css/columnControl.dataTables.min.css">
-
-<!-- JS -->
-<script src="https://cdn.datatables.net/columncontrol/1.0.0/js/dataTables.columnControl.min.js"></script>
-```
-
----
+Include the ColumnControl JavaScript and CSS for your DataTables version and styling framework. The [DataTables download builder](https://datatables.net/download/) lists the available combinations. If you use the Vite 1.x adapter, add ColumnControl separately. The adapter includes Buttons and Select.
 
 <a name="basic-usage"></a>
 ## Basic Usage
 
-Enable ColumnControl in your HTML Builder:
+Call `columnControlSearch()` on the HTML builder to add a search row. The following two forms describe the same control. Choose one.
 
 ```php
-use Yajra\DataTables\Html\Builder;
-
-public function html(): Builder
-{
-    return $this->builder()
-                ->columns($this->getColumns())
-                ->columnControl();
-}
+$builder->columnControlSearch();
 ```
 
----
+```php
+$builder->columnControl([
+    ['target' => 1, 'content' => ['search']],
+]);
+```
+
+`columnControl()` takes an options array and replaces the current configuration. The helper methods below add controls to a target row.
 
 <a name="positions"></a>
 ## Control Positions
 
-ColumnControl can be positioned in the header or footer:
+Header and footer indexes start at zero. Pass the control list followed by the row index.
 
 ```php
-// Header position (default)
-->columnControlHeader()
-
-// Footer position
-->columnControlFooter()
-
-// Both positions
-->columnControlHeader()
-->columnControlFooter()
+$builder->columnControlHeader(['order'], 0)
+    ->columnControlFooter(['search'], 0);
 ```
-
----
 
 <a name="search"></a>
 ## Search Configuration
 
-Enable search functionality in ColumnControl:
-
-```php
-// Enable search in header
-->columnControlSearch()
-
-// Enable search in footer
-->columnControlFooterSearch()
-
-// Enable search dropdown
-->columnControlSearchDropdown()
-```
-
----
+| Method | Default placement |
+| --- | --- |
+| `columnControlSearch()` | Search input in the second header row |
+| `columnControlFooterSearch()` | Search input in the first footer row |
+| `columnControlSearchDropdown()` | Ordering and a search dropdown in the first header row |
 
 <a name="spacers"></a>
 ## Spacers
 
-Add spacing between controls:
-
-```php
-->columnControlSpacer()
-```
-
----
+Call `$builder->columnControlSpacer()` to add a spacer to the second header row. Pass a row index to target a different row.
 
 <a name="titles"></a>
 ## Column Titles
 
-Display column titles in the control:
-
-```php
-->columnControlTitle()
-```
-
----
+Call `$builder->columnControlTitle()` to add a title. For a custom title on one column, use `Column::make('name')->columnControlTitle('Customer')`.
 
 <a name="column-configuration"></a>
 ## Column-Level Configuration
 
-Configure ColumnControl options per column using the `Column` class:
-
-```php
-use Yajra\DataTables\Html\Column;
-
-public function getColumns(): array
-{
-    return [
-        Column::make('id')
-            ->columnControl()
-            ->columnControlSearch(),
-
-        Column::make('name')
-            ->columnControl()
-            ->columnControlTitle(),
-
-        Column::make('status')
-            ->columnControl()
-            ->columnControlFooterSearch(),
-    ];
-}
-```
-
----
+Each `Column` supports the same methods. For example, `Column::make('name')->columnControlSearch(['searchText'])` adds a text filter for one column.
 
 <a name="control-types"></a>
 ## Control Types
 
-### Text Controls
-
-Text-based filtering with operators:
-
-```php
-Column::make('name')
-    ->columnControl()
-    ->columnControlSearch([
-        'type' => 'text',
-        'options' => ['equal', 'not', 'contains', 'notContains', 'starts', 'ends'],
-    ])
-```
-
-### Numeric Controls
-
-Numeric comparison filtering:
-
-```php
-Column::make('age')
-    ->columnControl()
-    ->columnControlSearch([
-        'type' => 'num',
-        'options' => ['equal', 'not', 'greater', 'less', 'greaterOrEqual', 'lessOrEqual'],
-    ])
-```
-
-### Date Controls
-
-Date-based filtering:
-
-```php
-Column::make('created_at')
-    ->columnControl()
-    ->columnControlSearch([
-        'type' => 'date',
-        'options' => ['equal', 'notEqual', 'greater', 'less', 'greaterOrEqual', 'lessOrEqual'],
-    ])
-```
-
----
+Use `search` for automatic type detection or choose a specific control such as `searchText`, `searchNumber` or [searchDateTime](https://datatables.net/reference/content/searchDateTime). Date and time pickers can require additional client assets.
 
 <a name="supported-operators"></a>
 ## Supported Operators
 
-### Text Operators
-
-| Operator | Description |
-|----------|-------------|
-| `equal` | Exact match |
-| `not` | Not equal |
-| `contains` | Contains substring |
-| `notContains` | Does not contain |
-| `starts` | Starts with |
-| `ends` | Ends with |
-| `empty` | Is empty |
-| `notEmpty` | Is not empty |
-
-### Numeric Operators
-
-| Operator | Description |
-|----------|-------------|
-| `equal` | Equal to |
-| `not` | Not equal to |
-| `greater` | Greater than |
-| `less` | Less than |
-| `greaterOrEqual` | Greater than or equal |
-| `lessOrEqual` | Less than or equal |
-
-### Date Operators
-
-| Operator | Description |
-|----------|-------------|
-| `equal` | Date equal |
-| `notEqual` | Date not equal (excludes NULL) |
-| `greater` | After date |
-| `less` | Before date |
-| `greaterOrEqual` | On or after date |
-| `lessOrEqual` | On or before date |
-
----
+The selected control determines which comparisons the browser offers. See [server-side operators](/docs/{{package}}/{{version}}/column-control-search#supported-operators) for the database behavior.
 
 <a name="complete-example"></a>
 ## Complete Example
 
+In the [Quick Starter](/docs/{{package}}/{{version}}/quick-starter#step-3), replace `getColumns()` with this method. The ID column remains orderable and has no search input.
+
 ```php
-<?php
-
-namespace App\DataTables;
-
-use App\Models\User;
-use Yajra\DataTables\Html\Builder;
-use Yajra\DataTables\Html\Column;
-use Yajra\DataTables\Services\DataTable;
-
-class UsersDataTable extends DataTable
+public function getColumns(): array
 {
-    public function html(): Builder
-    {
-        return $this->builder()
-                    ->setTableId('users-table')
-                    ->columns($this->getColumns())
-                    ->minifiedAjax()
-                    ->orderBy(1)
-                    ->columnControl()
-                    ->columnControlHeader()
-                    ->columnControlSearch()
-                    ->columnControlTitle();
-    }
-
-    protected function getColumns(): array
-    {
-        return [
-            Column::make('id')
-                ->columnControl(),
-
-            Column::make('name')
-                ->columnControl()
-                ->columnControlSearch(),
-
-            Column::make('email')
-                ->columnControl()
-                ->columnControlSearch(),
-
-            Column::make('status')
-                ->columnControl()
-                ->columnControlSearch([
-                    'type' => 'text',
-                    'options' => ['equal', 'not'],
-                ]),
-
-            Column::make('age')
-                ->columnControl()
-                ->columnControlSearch([
-                    'type' => 'num',
-                    'options' => ['greater', 'less', 'equal'],
-                ]),
-
-            Column::make('created_at')
-                ->columnControl()
-                ->columnControlSearch([
-                    'type' => 'date',
-                    'options' => ['greater', 'less', 'equal'],
-                ]),
-        ];
-    }
+    return [
+        Column::make('name')->columnControlSearch(['searchText']),
+        Column::make('email')->columnControlSearch(['searchText']),
+        Column::make('id')->searchable(false),
+    ];
 }
 ```
 
----
-
+<a name="see-also"></a>
 ## See Also
 
-- [Column Control Search](/docs/{{package}}/{{version}}/column-control-search) - Backend search handling
-- [Filter Column](/docs/{{package}}/{{version}}/filter-column) - Custom column filtering
-- [SearchPanes Extension](/docs/{{package}}/{{version}}/search-panes-starter) - SearchPanes integration
+- [HTML Builder Columns](/docs/{{package}}/{{version}}/html-builder-column)
+- [Column Control Search](/docs/{{package}}/{{version}}/column-control-search)

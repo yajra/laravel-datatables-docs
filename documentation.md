@@ -1,3 +1,10 @@
+---
+title: Laravel DataTables Documentation
+description: Browse the Laravel DataTables guides for core features and plugins.
+---
+
+# Laravel DataTables Documentation
+
 <a name="prologue"></a>
 - ## Prologue
 	- [Release Notes](/docs/{{package}}/{{version}}/releases)
@@ -51,6 +58,7 @@
 
 <a name="row-editing"></a>
 - ## Row Editing
+	- [Process Rows](/docs/{{package}}/{{version}}/process-with)
 	- [Row Options](/docs/{{package}}/{{version}}/row-options)
 	- [Row ID](/docs/{{package}}/{{version}}/row-options#row-id)
 	- [Row Class](/docs/{{package}}/{{version}}/row-options#row-class)
@@ -137,7 +145,7 @@
     - [Extended DataTable](/docs/{{package}}/{{version}}/buttons-extended)
     - [Buttons Command](/docs/{{package}}/{{version}}/buttons-console)
     - [Laravel Excel Export](/docs/{{package}}/{{version}}/buttons-laravel-excel)
-    - [Fast Excel Export](/docs/{{package}}/{{version}}/buttons-fast-excel)
+    - [OpenSpout Export](/docs/{{package}}/{{version}}/buttons-fast-excel)
     - [Github](https://github.com/yajra/laravel-datatables-buttons)
 
 <a name="fractal"></a>
