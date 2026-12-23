@@ -12,60 +12,59 @@ This guide covers migrating from previous versions of Laravel DataTables.
 <a name="v13"></a>
 ## Upgrading to v13.x
 
-Laravel DataTables v13.x is a straightforward upgrade with **no breaking changes**. This release adds support for Laravel 13 and PHP 8.3+.
-
-> [!IMPORTANT]
-> **Requirements:**
-> - Laravel 13.x
-> - PHP 8.3+
-
-### Core Package
+Use PHP 8.3 or later and Laravel 13. Choose the [installation](/docs/{{package}}/{{version}}/installation) that matches your application. If you already use the all-in-one package, update it with its dependencies.
 
 ```bash
-composer require yajra/laravel-datatables-oracle:"^13.0"
-php artisan vendor:publish --tag=datatables --force
+composer require yajra/laravel-datatables:"^13" --with-all-dependencies
 ```
 
-### With HTML Builder
+If you require individual packages, update their Composer constraints to `^13` together. For example, an application using Core and Buttons can run the following command.
 
 ```bash
-composer require yajra/laravel-datatables-html:"^13.0"
-php artisan vendor:publish --tag=datatables-html --force
+composer require yajra/laravel-datatables-oracle:"^13" yajra/laravel-datatables-buttons:"^13" --with-all-dependencies
 ```
 
-### With Buttons
+Core 13.3.3 and later require Buttons 13.3.1 or later **if Buttons is installed**. An older lock on Buttons can prevent a core update. Core-only installations can keep using just `yajra/laravel-datatables-oracle`.
 
-```bash
-composer require yajra/laravel-datatables-buttons:"^13.0"
-php artisan vendor:publish --tag=datatables-buttons --force
+Review published configuration and assets against the installed packages. Merge new settings into your files to preserve any local changes.
+
+<a name="core-updates"></a>
+## Check Existing Tables
+
+- **Paging.** Since 13.3.3, a request for all records or a page larger than 100 returns at most 100 rows by default. Check your page size menu and custom exports against [max_length](/docs/{{package}}/{{version}}/general-settings#max-length).
+- **Searching.** Enable [allowRegex()](/docs/{{package}}/{{version}}/regex#backend-configuration) for specific collection columns if you previously relied on client regex searches. Review [blacklisted columns](/docs/{{package}}/{{version}}/blacklist) referenced by aliases or qualified names.
+- **Relationships.** Declare the full path in `with()` on the root query and select the parent fields explicitly. Check sorting and page counts for [to-many relations](/docs/{{package}}/{{version}}/relationships#to-many). Custom Eloquent engines should follow the [search override migration](https://github.com/yajra/laravel-datatables/blob/v13.3.4/UPGRADE.md#migrating-custom-eloquent-engines).
+- **Nullable fields.** Use the current [NULL ordering patterns](/docs/{{package}}/{{version}}/order-by-nulls-last#configuration) if your published configuration still negates a column.
+- **Errors.** Set a [friendly message](/docs/{{package}}/{{version}}/error-handler#custom) if production clients expect a DataTables `error` field.
+
+<a name="plugin-updates"></a>
+## Update Plugins
+
+- **Buttons.** The `$fastExcel` option uses [OpenSpout](/docs/{{package}}/{{version}}/buttons-fast-excel). Check your export dependencies and move custom cell formatting to `exportRender()`.
+- **Editor.** Configure [action permissions](/docs/{{package}}/{{version}}/editor-usage#authorization) to enable policy checks. Test a bulk edit that includes a rejected row.
+- **Export.** Publish the new JavaScript asset when adopting the [queued export button](/docs/{{package}}/{{version}}/exports-usage#queued-export). Existing Livewire integrations can keep the component.
+
+<a name="vite"></a>
+## Migrate the Vite Adapter to 1.x
+
+Use `laravel-datatables-vite@^1` for DataTables 3.1.5 or later in the 3.x series. Follow the [Quick Starter](/docs/{{package}}/{{version}}/quick-starter#step-2) if you use jQuery. Applications staying on DataTables 1 or 2 can install `laravel-datatables-vite@0`.
+
+The `ajax` and `ajaxBatch` buttons now send requests through `DataTable.ajax`. Settings in `$.ajaxSetup()` only apply to jQuery requests. Include the CSRF token in your Blade layout.
+
+```blade
+<meta name="csrf-token" content="{{ csrf_token() }}">
 ```
 
-### With Fractal
+After importing the adapter in `resources/js/app.js`, set the headers before initializing the table.
 
-```bash
-composer require yajra/laravel-datatables-fractal:"^13.0"
-php artisan vendor:publish --tag=datatables-fractal --force
+```javascript
+DataTable.ajax.defaults.headers = {
+    ...DataTable.ajax.defaults.headers,
+    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+};
 ```
 
-### With Export
-
-```bash
-composer require yajra/laravel-datatables-export:"^13.0"
-php artisan vendor:publish --tag=datatables-export --force
-```
-
-### With Editor
-
-```bash
-composer require yajra/laravel-datatables-editor:"^13.0"
-php artisan vendor:publish --tag=datatables-editor --force
-```
-
-### What's New in v13
-
-- **Laravel 13 Support**: Full compatibility with Laravel 13
-- **PHP 8.3 Support**: Compatible with PHP 8.3+
-- **Seamless Upgrade**: No breaking changes from v9
+Successful HTTP 204 responses also trigger the button's `onSuccess` callback and redraw the table. Allow for an empty response body in that callback.
 
 ---
 
@@ -160,6 +159,7 @@ php artisan vendor:publish --tag=datatables-html --force
 
 ---
 
+<a name="see-also"></a>
 ## See Also
 
 - [Installation](/docs/{{package}}/{{version}}/installation) - Fresh installation guide
