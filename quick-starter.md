@@ -25,7 +25,7 @@ After the project has been created, install [Yajra DataTables](https://github.co
 ```bash
 cd datatables
 
-composer require yajra/laravel-datatables:"^13.0"
+composer require yajra/laravel-datatables:"^13"
 ```
 
 For simplicity, you may use SQLite to store your application's data. To instruct Laravel to use SQLite instead of MySQL, update your new application's `.env` file and remove all of the `DB_*` environment variables except for the `DB_CONNECTION` variable, which should be set to `sqlite`:
@@ -43,27 +43,21 @@ DB_CONNECTION=sqlite
 <a name="step-2"></a>
 ## Step 2: Install Laravel DataTables Vite
 
-Next, install [Laravel DataTables Vite](https://github.com/yajra/laravel-datatables-vite) and the Bootstrap assets used by this guide:
+[Laravel DataTables Vite 1.x](https://github.com/yajra/laravel-datatables-vite) loads DataTables 3, Buttons, Select and Bootstrap 5. The HTML Builder script in this guide calls `$('#users-table').DataTable()`. Install jQuery explicitly and register it before the table starts.
 
 ```bash
-npm i -D laravel-datatables-vite bootstrap @popperjs/core bootstrap-icons
+npm i -D laravel-datatables-vite@^1 jquery@^3 bootstrap@^5 @popperjs/core bootstrap-icons
 ```
-
-This will install the following assets:
-
-```
-- Bootstrap 5 and Bootstrap Icons
-- DataTables with Buttons and Select plugins for Bootstrap 5
-- Laravel DataTables custom scripts
-```
-
-Once installed, we can now configure our scripts and CSS needed for our application:
 
 ```js filename=resources/js/app.js
-import './bootstrap';
-import 'bootstrap';
+import jQuery from 'jquery';
 import 'laravel-datatables-vite';
+
+window.$ = window.jQuery = jQuery;
+DataTable.use(jQuery);
 ```
+
+If your application already imports `./bootstrap`, keep that import. A page that only uses `new DataTable(...)` and no jQuery plugins can omit the jQuery setup. See the [Vite migration notes](/docs/{{package}}/{{version}}/upgrade#vite) for Ajax button headers and the legacy adapter.
 
 ```css filename=resources/css/app.css
 /* Fonts */
