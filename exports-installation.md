@@ -1,119 +1,60 @@
 ---
-title: Export Plugin Installation
-description: Install and configure the Export plugin for queue-based DataTables exports
+title: "Export Plugin Installation"
+description: "Install Laravel DataTables Export 13, publish the queuedExport button and configure Laravel job batches, storage and a queue worker."
 ---
-
 
 # Export Plugin Installation
 
-> **GitHub**: [yajra/laravel-datatables-export](https://github.com/yajra/laravel-datatables-export)
-
-This package is a plugin for Laravel DataTables that handles server-side exporting using Queue, OpenSpout, and Livewire. It allows you to export large datasets without timing out by processing exports in background jobs.
-
-> [!NOTE]
-> **Requirements:**
-> - PHP 8.3+
-> - Laravel 13.x
-> - Livewire 3.x
-> - A queue worker (Redis, Database, SQS, etc.)
-
----
+[Laravel DataTables Export](https://github.com/yajra/laravel-datatables-export) writes filtered rows to XLSX or CSV in a queued job. From version 13.3, the [DataTables button](exports-usage#queued-export) works without Livewire. The [Livewire component](exports-usage#livewire) is optional.
 
 <a name="installation"></a>
 ## Quick Installation
 
-Install the package via Composer:
+Use PHP 8.3 or later with Laravel 13. Composer installs Laravel DataTables Buttons, OpenSpout and PhpSpreadsheet. OpenSpout 5 requires PHP 8.4 or later. PHP 8.3 applications can use the supported 4.x release.
 
 ```bash
-composer require yajra/laravel-datatables-export:"^13.0"
+composer require yajra/laravel-datatables-export:"^13"
+php artisan vendor:publish --tag=datatables-export
 ```
 
----
+Publishing copies the configuration, views and `public/vendor/datatables/dataTables.queuedExport.js`. The button needs the full jQuery build with Ajax, DataTables and the Buttons extension. With Laravel DataTables Vite 1.x, follow [Quick Starter step 2](quick-starter#step-2) to expose jQuery globally and call `DataTable.use(jQuery)`.
 
 <a name="queue-setup"></a>
 <a name="queue"></a>
 ## Queue Setup
 
-The export package uses Laravel's job batching feature. You need to set up the queue and batch jobs tables:
+The plugin uses [Laravel job batches](https://laravel.com/docs/13.x/queues#job-batching). Check your migrations first. With the default database batch repository you need `job_batches`. The database queue driver also needs `jobs`.
+
+Generate only missing migrations, then run `php artisan migrate`.
 
 ```bash
-# Create the jobs table (if not already exists)
-php artisan queue:table
-
-# Create the job batches table (required for export tracking)
-php artisan queue:batches-table
-
-# Run migrations
-php artisan migrate
+php artisan make:queue-batches-table
+php artisan make:queue-table
 ```
 
----
+Use an asynchronous connection for background processing. For example, set the following in `.env` to run exports on a dedicated queue.
+
+```dotenv
+QUEUE_CONNECTION=database
+DATATABLES_EXPORT_QUEUE=exports
+```
+
+Start a [worker](https://laravel.com/docs/13.x/queues#running-the-queue-worker) that listens to the same queue.
+
+```bash
+php artisan queue:work --queue=exports
+```
+
+`DATATABLES_EXPORT_QUEUE` sets the **queue name** on the application's default connection. Leave it unset to use that connection's default queue and run `php artisan queue:work`.
 
 <a name="configuration"></a>
 ## Configuration
 
-> [!NOTE]
-> This step is optional. The package works with default configuration out of the box.
+The worker needs a writable local path on `datatables-export.disk`. Make the files accessible to the web process or configure a [final S3 disk](exports-options#s3-storage). Share the cache between the worker and web process for row-by-row progress updates.
 
-Publish the configuration file and views to customize the export behavior:
+Review [the settings in `config/datatables-export.php`](exports-options#configuration-reference) to adjust chunk size, link lifetime and file retention.
 
-```bash
-php artisan vendor:publish --tag=datatables-export --force
-```
-
-### Configuration Options
-
-After publishing, you can customize the export behavior in `config/datatables-export.php`:
-
-```php
-<?php
-
-return [
-    /*
-     * Query iteration method: 'lazy' (recommended for large datasets) or 'cursor'
-     */
-    'method' => 'lazy',
-
-    /*
-     * Chunk size when using lazy method
-     */
-    'chunk' => 1000,
-
-    /*
-     * Storage disk for export files
-     */
-    'disk' => 'local',
-
-    /*
-     * Optional S3 disk for final destination
-     */
-    's3_disk' => '',
-
-    /*
-     * Default date format for exports
-     */
-    'default_date_format' => 'yyyy-mm-dd',
-
-    /*
-     * Auto-purge exports older than X days
-     */
-    'purge' => [
-        'days' => 1,
-    ],
-];
-```
-
-> [!NOTE]
-> The `disk` and `s3_disk` options can only be configured globally in `config/datatables-export.php` and cannot be overridden per DataTable or per export button.
-
-> [!NOTE]
-> To use S3 storage, configure your S3 disk in `config/filesystems.php` first, then set the `s3_disk` option to match your S3 disk name.
-
----
-
+<a name="next-steps"></a>
 ## Next Steps
 
-- [Export Usage](exports-usage) - Learn how to use the export functionality
-- [Export Options](exports-options) - Customize export types, sheet names, and column formatting
-- [Export Columns](export-column) - Configure which columns to include in exports
-- [Export Purge](exports-purge) - Automate cleanup of old export files
+[Add the queuedExport button](exports-usage#queued-export) · [Choose export columns](export-column) · [Schedule file cleanup](exports-purge)

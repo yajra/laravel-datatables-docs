@@ -1,29 +1,69 @@
 ---
-title: Export Options
-description: Configuration options for exports
+title: "Export Options"
+description: "Choose queued export button settings, filenames, spreadsheet formats, storage and token lifetime for Laravel DataTables."
 ---
 
-
 # Export Options
-
-This guide covers advanced customization options for exports including export types, sheet names, and column formatting.
 
 <a name="export-types"></a>
 <a name="types"></a>
 ## Export Types
 
-You can set the export file type using the `type` property. Available options are `xlsx` (Excel) and `csv`. The default is `xlsx`.
+Both buttons support `xlsx` (default) and `csv`. Use `exportType` on the [DataTables button](exports-usage#queued-export). A custom start request can also send `export_type`, which takes precedence. Invalid types return HTTP 422 with an `export_type` validation error.
+
+```php
+use Yajra\DataTables\Html\Button;
+
+$button = Button::make([
+    'extend' => 'queuedExport',
+    'text' => 'Export CSV',
+    'exportType' => 'csv',
+    'filename' => 'orders.csv',
+    'pollInterval' => 3000,
+]);
+```
 
 <a name="via-livewire-component"></a>
 ### Via Livewire Component
 
-```blade
-{{-- Excel export (default) --}}
-<livewire:export-button :table-id="$dataTable->getTableId()" type="xlsx" />
+Use `type` on the [Livewire component](exports-usage#livewire). A filename ending in `.csv` or `.xlsx` sets the file type, so keep the extension and type consistent.
 
-{{-- CSV export --}}
-<livewire:export-button :table-id="$dataTable->getTableId()" type="csv" />
+```blade
+<livewire:export-button :table-id="$dataTable->getTableId()" type="csv" filename="orders.csv" />
 ```
+
+<a name="button-options"></a>
+## Queued Export Button Options
+
+Pass these keys to `Button::make()` alongside `'extend' => 'queuedExport'`.
+
+| Option | Default | Purpose |
+|---|---|---|
+| `text` | `Export` | Button label |
+| `exportType` | `xlsx` | File format |
+| `filename` | DataTable filename | Suggested download name |
+| `sheetName` | `Sheet1` | XLSX worksheet name |
+| `emailTo` | Unset | Email the file as an attachment |
+| `autoDownload` | `true` | Set to `false` to handle the [success event](exports-usage#events) yourself |
+| `pollInterval` | `2000` | Milliseconds between status requests, with a minimum of 250 |
+| `processingText` | `Exporting…` | Label before the progress percentage |
+| `errorText` | `Export failed` | Label shown for three seconds on failure |
+
+Livewire uses `button-name`, `class`, `type`, `filename`, `sheet-name`, `email-to` and `:auto-download`. Automatic downloads default to `false` there. For either button, configure Laravel mail and check that the recipient may receive the export before dispatch.
+
+<a name="filename"></a>
+## Download Filename
+
+From Export 13.3.1, omitting `filename` on `queuedExport` uses `$dataTable->getFilename()`. Set a name with `setFilename('orders')` or override the DataTable method below.
+
+```php
+protected function filename(): string
+{
+    return 'orders-'.now()->format('Y-m-d');
+}
+```
+
+The server strips directories, replaces unsupported characters and applies the selected extension. For example, `orders.xlsx` with `exportType` set to `csv` downloads as `orders.csv`. The stored file uses the batch ID, such as `{batch-id}.csv`. Livewire generates a random download name unless you supply a filename with an extension.
 
 <a name="excel-sheet-name"></a>
 ## Excel Sheet Name
@@ -31,275 +71,96 @@ You can set the export file type using the `type` property. Available options ar
 <a name="via-component-property"></a>
 ### Via Component Property
 
-Set the Excel sheet name using the `sheet-name` property:
-
-```blade
-<livewire:export-button :table-id="$dataTable->getTableId()" sheet-name="Monthly Report" />
-```
+Use `'sheetName' => 'Monthly Report'` on the DataTables button or `sheet-name="Monthly Report"` on Livewire. Keep worksheet names within Excel's 31-character limit. CSV files have no worksheets.
 
 <a name="via-datatable-method-override"></a>
 ### Via DataTable Method Override
 
-For a more permanent solution, override the `sheetName()` method in your DataTable class:
+The trait reads `sheetName`, then `sheet_name`, then defaults to `Sheet1`. Override `sheetName()` in the DataTable to use a fixed name for every request.
 
 ```php
-<?php
-
-namespace App\DataTables;
-
-use App\Models\User;
-use Yajra\DataTables\Services\DataTable;
-use Yajra\DataTables\WithExportQueue;
-
-class UsersDataTable extends DataTable
+protected function sheetName(): string
 {
-    use WithExportQueue;
-
-    /**
-     * Customize the Excel sheet name.
-     * Note: Excel sheet names have a 31 character limit.
-     */
-    protected function sheetName(): string
-    {
-        return 'Yearly Report';
-    }
-
-    // ... rest of your DataTable methods
+    return 'Yearly Report';
 }
 ```
 
 <a name="column-formatting"></a>
 ## Column Formatting
 
-You can customize how columns are formatted in exports using the `exportFormat()` method in your column definitions.
+The job reads the HTML builder's columns and skips those marked `exportable(false)`. Use `exportFormat()` for XLSX cell formats. CSV stores values without spreadsheet styles.
 
+<a name="force-text-format-for-numeric-values"></a>
 <a name="text-format-preserve-leading-zeroes"></a>
-### Text Format (Preserve Leading Zeroes)
+### Preserve Leading Zeroes
 
-Use text format for IDs, phone numbers, or any value where leading zeroes should be preserved:
-
-```php
-Column::make('id'),  // Text format for ID
-Column::make('mobile')->exportFormat('00000000000'),
-Column::make('phone')->exportFormat(NumberFormat::FORMAT_TEXT),
-```
+Use `'@'` or `NumberFormat::FORMAT_TEXT` to keep codes such as `00123` as text. A mask such as `00000` formats a numeric value for display in Excel.
 
 <a name="numeric-fields-formatting"></a>
-### Numeric Fields Formatting
+### Numeric Fields
 
-Numeric columns can be formatted with custom decimal places and thousand separators:
-
-```php
-Column::make('price')->exportFormat('0.00'),
-Column::make('count')->exportFormat('#,##0'),
-Column::make('average')->exportFormat('#,##0.00'),
-Column::make('percentage')->exportFormat('0.00%'),
-Column::make('currency')->exportFormat('$#,##0.00'),
-```
+Use `'#,##0.00'` for two decimals with thousands separators or `'0.00%'` to display `0.25` as 25.00%.
 
 <a name="date-fields-formatting"></a>
-### Date Fields Formatting
+### Date Fields
 
-Date columns can be formatted using standard Excel date formats:
-
-```php
-// Simple date format
-Column::make('report_date')->exportFormat('mm/dd/yyyy'),
-
-// Date and time
-Column::make('created_at')->exportFormat(NumberFormat::FORMAT_DATE_DATETIME),
-
-// Other common formats
-Column::make('start_date')->exportFormat(NumberFormat::FORMAT_DATE_YYYYMMDD),
-Column::make('end_date')->exportFormat(NumberFormat::FORMAT_DATE_DDMMYYYY),
-```
+Date objects use `default_date_format` unless the column supplies a format. For date strings, choose a recognized format such as `mm/dd/yyyy`.
 
 <a name="valid-date-formats"></a>
 ### Valid Date Formats
 
-The following date formats are supported for auto-detection:
-
-```php
-'date_formats' => [
-    'mm/dd/yyyy',
-    // Standard Excel formats
-    NumberFormat::FORMAT_DATE_DATETIME,
-    NumberFormat::FORMAT_DATE_YYYYMMDD,
-    NumberFormat::FORMAT_DATE_XLSX22,
-    NumberFormat::FORMAT_DATE_DDMMYYYY,
-    NumberFormat::FORMAT_DATE_DMMINUS,
-    NumberFormat::FORMAT_DATE_DMYMINUS,
-    NumberFormat::FORMAT_DATE_DMYSLASH,
-    NumberFormat::FORMAT_DATE_MYMINUS,
-    // Time formats
-    NumberFormat::FORMAT_DATE_TIME1,
-    NumberFormat::FORMAT_DATE_TIME2,
-    NumberFormat::FORMAT_DATE_TIME3,
-    NumberFormat::FORMAT_DATE_TIME4,
-    NumberFormat::FORMAT_DATE_TIME5,
-    NumberFormat::FORMAT_DATE_TIME6,
-    NumberFormat::FORMAT_DATE_TIME7,
-    // Legacy Excel formats
-    NumberFormat::FORMAT_DATE_XLSX14,
-    NumberFormat::FORMAT_DATE_XLSX15,
-    NumberFormat::FORMAT_DATE_XLSX16,
-    NumberFormat::FORMAT_DATE_XLSX17,
-    NumberFormat::FORMAT_DATE_YYYYMMDD2,
-    NumberFormat::FORMAT_DATE_YYYYMMDDSLASH,
-]
-```
-
-<a name="force-text-format-for-numeric-values"></a>
-### Force Text Format for Numeric Values
-
-To ensure numeric-looking values are treated as text (useful for IDs, codes, etc.):
-
-```php
-// Using text format
-Column::make('sku')->exportFormat('@'),
-Column::make('product_code')->exportFormat(NumberFormat::FORMAT_GENERAL),
-Column::make('account_number')->exportFormat(NumberFormat::FORMAT_TEXT),
-```
+The default `date_formats` list combines `mm/dd/yyyy` with PhpSpreadsheet's `NumberFormat::DATE_TIME_OR_DATETIME_ARRAY` and `NumberFormat::TIME_OR_DATETIME_ARRAY`. Extend the list in `config/datatables-export.php` for other date formats.
 
 <a name="custom-export-rendering"></a>
 ## Custom Export Rendering
 
-You can provide a custom callback for exporting specific column values:
-
-```php
-Column::make('status')
-    ->exportRender(fn ($model, $value) => ucfirst($value)),
-```
+Use `exportRender()` to transform a value before formatting. The callback receives the query row and the current field value. For CSV, return the exact text you need, for example a date formatted with PHP.
 
 <a name="complete-example"></a>
 ## Complete Example
 
-Here's a comprehensive example showing multiple formatting options:
+Use these columns in an orders DataTable with `->columns($this->getColumns())`. Import `Yajra\DataTables\Html\Column` and `PhpOffice\PhpSpreadsheet\Style\NumberFormat`.
 
 ```php
-<?php
-
-namespace App\DataTables;
-
-use App\Models\Order;
-use Yajra\DataTables\Html\Column;
-use Yajra\DataTables\Services\DataTable;
-use Yajra\DataTables\WithExportQueue;
-use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
-
-class OrdersDataTable extends DataTable
+public function getColumns(): array
 {
-    use WithExportQueue;
-
-    protected function sheetName(): string
-    {
-        return 'Orders Report';
-    }
-
-    protected function getColumns(): array
-    {
-        return [
-            Column::make('order_number')->exportFormat('@'),
-            Column::make('customer_name'),
-            Column::make('total')->exportFormat('$#,##0.00'),
-            Column::make('quantity')->exportFormat('#,##0'),
-            Column::make('order_date')->exportFormat('mm/dd/yyyy'),
-            Column::make('created_at')->exportFormat(NumberFormat::FORMAT_DATE_DATETIME),
-            Column::make('status')
-                ->exportRender(fn ($model, $value) => ucfirst($value)),
-            Column::make('id'),
-        ];
-    }
+    return [
+        Column::make('order_number')->exportFormat(NumberFormat::FORMAT_TEXT),
+        Column::make('total')->exportFormat('#,##0.00'),
+        Column::make('order_date')->exportFormat('mm/dd/yyyy'),
+        Column::make('status')->exportRender(fn ($row, $value) => ucfirst((string) $value)),
+        Column::make('id')->exportable(false),
+    ];
 }
 ```
 
 <a name="configuration-reference"></a>
 ## Configuration Reference
 
-These options can be configured globally in `config/datatables-export.php`:
+Set these options globally in `config/datatables-export.php`.
 
-```php
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Query iteration method: 'lazy' (recommended for large datasets) or 'cursor'
-    |--------------------------------------------------------------------------
-    */
-    'method' => 'lazy',
+| Key | Default | Effect |
+|---|---|---|
+| `queue` | `env('DATATABLES_EXPORT_QUEUE', null)` | [Queue name](exports-installation#queue) on the default connection |
+| `token_ttl` | `1440` | Lifetime in minutes for status and download tokens, with a minimum of one minute |
+| `method` | `lazy` | Read rows in chunks or use `cursor` to iterate with a database cursor |
+| `chunk` | `1000` | Rows per chunk with `lazy` |
+| `disk` | `local` | Writable disk for generating the file |
+| `s3_disk` | Empty string | Optional final disk for downloads |
+| `mail_from` | `env('MAIL_FROM_ADDRESS', '')` | Sender for emailed reports |
+| `default_date_format` | `yyyy-mm-dd` | Default date display |
+| `date_formats` | [Recognized formats](#valid-date-formats) | Formats that trigger date conversion |
+| `text_formats` | `@` and `General` | Explicit formats that force text values |
+| `purge.days` | `1` | File age threshold for [the purge command](exports-purge) |
 
-    /*
-    |--------------------------------------------------------------------------
-    | Chunk size when using lazy method
-    |--------------------------------------------------------------------------
-    */
-    'chunk' => 1000,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Storage disk for export files
-    |--------------------------------------------------------------------------
-    */
-    'disk' => 'local',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Optional S3 disk for final destination
-    |--------------------------------------------------------------------------
-    */
-    's3_disk' => '',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Default date format when no specific format is set
-    |--------------------------------------------------------------------------
-    */
-    'default_date_format' => 'yyyy-mm-dd',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Auto-detect date fields using these formats
-    |--------------------------------------------------------------------------
-    */
-    'date_formats' => [
-        'mm/dd/yyyy',
-        NumberFormat::FORMAT_DATE_DATETIME,
-        // ... other formats
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Treat values with these formats as text
-    |--------------------------------------------------------------------------
-    */
-    'text_formats' => [
-        NumberFormat::FORMAT_TEXT,
-        NumberFormat::FORMAT_GENERAL,
-    ],
-];
-```
+Token expiry and file cleanup are independent. Schedule the purge command if you want old files removed.
 
 <a name="s3-storage"></a>
 ## S3 Storage Configuration
 
-You can configure exports to store files on an S3-compatible disk (AWS S3, DigitalOcean Spaces, etc.):
-
-1. Configure your S3 disk in `config/filesystems.php`
-2. Set the `s3_disk` option in `config/datatables-export.php` to your S3 disk name
-
-```php
-// config/datatables-export.php
-'s3_disk' => 's3', // matches your filesystem disk name
-```
-
-> [!NOTE]
-> Export files are initially generated locally, then uploaded to S3 if `s3_disk` is configured. The purge command only affects files on the primary `disk`, not the S3 disk.
-
-> [!NOTE]
-> The `disk` and `s3_disk` options can only be configured globally in `config/datatables-export.php` and cannot be overridden per DataTable or per export button.
+Configure an S3-compatible disk in `config/filesystems.php` and set `s3_disk` to its name. The job writes to `disk` first, then uploads the file to `s3_disk` for downloads. The purge command cleans the primary disk only. Configure retention separately on S3.
 
 <a name="related-documentation"></a>
 ## See Also
 
-- [Installation](exports-installation) - Initial setup
-- [Export Usage](exports-usage) - Basic usage guide
-- [Export Columns](export-column) - Configure export-specific columns
+[Installation](exports-installation) · [Export Usage](exports-usage) · [Export Columns](export-column)
