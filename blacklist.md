@@ -1,53 +1,37 @@
 ---
-title: Black List Columns
-description: Disable sorting and searching on specific columns
+title: Blacklist Columns
+description: Exclude columns from automatic search and ordering while controlling the fields in your JSON response separately.
 ---
 
-# Black Listing Columns
+# Blacklist Columns
 
-The blacklist feature allows you to explicitly disable sorting and searching on specific columns. Columns defined in the blacklist will be excluded from sorting and searching operations.
-
----
+A blacklist excludes fields from automatic search and ordering. To omit sensitive values from the response, select only the fields the client needs or [hide them](/docs/{{package}}/{{version}}/make-hidden).
 
 <a name="basic"></a>
 ## Basic Usage
 
+The default list includes `password` and `remember_token`. Use `pushToBlacklist()` to add a field while keeping the existing restrictions.
+
 ```php
-use Yajra\DataTables\Facades\DataTables;
 use App\Models\User;
+use Yajra\DataTables\Facades\DataTables;
 
-Route::get('user-data', function() {
-    $model = User::query();
-
-    return DataTables::eloquent($model)
-        ->blacklist(['password', 'name'])
-        ->toJson();
-});
+return DataTables::eloquent(User::query()->select('users.id', 'users.name', 'users.email'))
+    ->pushToBlacklist('email')
+    ->toJson();
 ```
 
----
+The table can display email addresses, but a normal search or sort on `email` is ignored. Since core 13.3.3 the restriction also covers qualified names such as `users.email` and aliases of that column recognized in the query's select list.
 
+<a name="common-use-cases"></a>
 ## Common Use Cases
 
-### Exclude Sensitive Data
+`blacklist()` replaces the list. Include any defaults you still want to enforce.
 
 ```php
 return DataTables::eloquent(User::query())
-    ->blacklist(['password', 'api_token', 'remember_token'])
+    ->blacklist(['password', 'remember_token', 'email'])
     ->toJson();
 ```
 
-### Exclude Action Columns
-
-```php
-return DataTables::eloquent(User::query())
-    ->blacklist(['action', 'edit', 'delete'])
-    ->toJson();
-```
-
----
-
-## See Also
-
-- [White Listing Columns](/docs/{{package}}/{{version}}/whitelist) - Enable sorting/searching only on specific columns
-- [Column Configuration](/docs/{{package}}/{{version}}/html-builder-column) - Column attributes
+Review any [custom filters](/docs/{{package}}/{{version}}/filter-column) and [custom ordering](/docs/{{package}}/{{version}}/order-column) for these fields. Explicit handlers can still run. Use a [whitelist](/docs/{{package}}/{{version}}/whitelist) to limit automatic search and sorting to a known set of columns.

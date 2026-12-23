@@ -1,101 +1,75 @@
 ---
 title: Column Control Search
-description: Advanced column search with control logic for DataTables
+description: Handle server-side ColumnControl filters, lists, dates and custom filterColumn callbacks.
 ---
 
 # Column Control Search
 
-The `columnControlSearch()` API provides advanced search functionality with control logic. This allows DataTables to send column control search parameters including logic operators, value lists, and date masks.
-
----
+The Eloquent and Query Builder engines process [ColumnControl requests](https://datatables.net/extensions/columncontrol/server-side) automatically. The browser sends each control under `columns[i][columnControl]`.
 
 <a name="overview"></a>
 ## Overview
 
-Column control search supports multiple search types:
-
-| Type | Logic Options | Description |
-|------|--------------|-------------|
-| `text` | `equal`, `not`, `contains`, `notContains`, `starts`, `ends` | Text-based searches |
-| `num` | `equal`, `not`, `greater`, `less`, `greaterOrEqual`, `lessOrEqual` | Numeric comparisons |
-| `date` | `equal`, `notEqual`, `greater`, `less`, `greaterOrEqual`, `lessOrEqual` | Date comparisons |
-
----
+A control can send a `search` object containing `type`, `logic` and `value`, or a `list` of selected values. Date controls can also supply a `mask`. Leave a column's `searchable` flag enabled for it to participate.
 
 <a name="frontend"></a>
 ## Frontend Setup
 
-Enable column control search in your JavaScript:
+After loading the [ColumnControl extension](/docs/{{package}}/{{version}}/column-control-extension), put a search input in the second header row.
 
 ```javascript
-$('#users-table').DataTable({
-    processing: true,
+new DataTable('#users-table', {
     serverSide: true,
     ajax: '/user-data',
     columns: [
-        { data: 'id', name: 'id' },
-        { data: 'name', name: 'name' },
-        { data: 'created_at', name: 'created_at' }
+        { data: 'name' },
+        { data: 'email' }
     ],
-    searchPanes: {
-        controls: true
-    }
+    columnControl: [{ target: 1, content: ['search'] }]
 });
 ```
-
----
 
 <a name="backend"></a>
 ## Backend Handling
 
-The backend automatically processes column control search parameters. Use `filterColumn()` for custom handling:
+Since core 13.1.3, a column marked `searchable: false` is skipped. For a custom rule, register [filterColumn()](/docs/{{package}}/{{version}}/filter-column) for the exact column name. Core 13.3.3 normalizes numeric and array search values before calling the filter. The callback receives a string.
+
+| Control input | Example keyword passed to the callback |
+| --- | --- |
+| Numeric value `42` | `"42"` |
+| Search value `["New", "York"]` with `equal` | `"New York"` |
+| List `["open", "closed"]` | `"open, closed"` |
+| Text `Ada` with `contains` | `"%Ada%"` |
+
+For example, if a `status` list uses simple codes without commas, split the keyword into those codes. For ordinary list matching the built-in handling already applies `whereIn`.
 
 ```php
-use Yajra\DataTables\Facades\DataTables;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Yajra\DataTables\Facades\DataTables;
 
-Route::get('user-data', function() {
-    return DataTables::eloquent(User::query())
-        ->filterColumn('status', function(Builder $query, $keyword) {
-            // Handle comma-separated values from list control
-            $values = explode(', ', $keyword);
-            $query->whereIn('status', $values);
-        })
-        ->toJson();
-});
+return DataTables::eloquent(User::query())
+    ->filterColumn('status', function (Builder $query, string $keyword) {
+        $query->whereIn('status', explode(', ', $keyword));
+    })
+    ->toJson();
 ```
 
----
+A custom filter also receives ordinary column and global searches on that column. Account for those terms if you enable both interfaces.
 
 <a name="supported-operators"></a>
 ## Supported Operators
 
-### Text Operators
-- `equal` - Exact match
-- `not` - Not equal
-- `contains` - Contains substring
-- `notContains` - Does not contain
-- `starts` - Starts with
-- `ends` - Ends with
-- `empty` - Is empty
-- `notEmpty` - Is not empty
+| Type | Common values of `logic` |
+| --- | --- |
+| `text` | `equal`, `notEqual`, `contains`, `notContains`, `starts`, `ends` |
+| `num` | `equal`, `notEqual`, `greater`, `less`, `greaterOrEqual`, `lessOrEqual` |
+| `date` | `equal`, `notEqual`, `greater`, `less`, `greaterOrEqual`, `lessOrEqual` |
 
-### Numeric Operators
-- `equal` - Equal to
-- `not` - Not equal to
-- `greater` - Greater than
-- `less` - Less than
-- `greaterOrEqual` - Greater than or equal
-- `lessOrEqual` - Less than or equal
+`empty` checks for SQL NULL and `notEmpty` checks for a non-NULL value. A date `notEqual` search includes NULL dates. A custom filter replaces these built-in comparisons.
 
-### Date Operators
-- All numeric operators plus:
-- `notEqual` - Date not equal (excludes NULL values)
-
----
-
+<a name="see-also"></a>
 ## See Also
 
-- [Filter Column](/docs/{{package}}/{{version}}/filter-column) - Custom column filtering
-- [SearchPanes Extension](/docs/{{package}}/{{version}}/search-panes-starter) - SearchPanes integration
+- [ColumnControl Extension](/docs/{{package}}/{{version}}/column-control-extension)
+- [Filter Column](/docs/{{package}}/{{version}}/filter-column)
